@@ -208,13 +208,8 @@ func (r *factResource) Create(ctx context.Context, req resource.CreateRequest, r
 	tflog.Debug(ctx, spew.Sprint("ZZZfact newFact: %#v", newFact))
 	fact, statusCode, err := r.p.dog.CreateFactEncode(newFact, nil)
 	tflog.Debug(ctx, spew.Sprint("ZZZfact fact: %#v", fact))
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create fact, got error: %s", err))
-	}
-	if statusCode != 201 {
-		resp.Diagnostics.AddError("Client Unsuccessful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 201 {
+		resp.Diagnostics.Append(requestError("create", "dog_fact", newFact.Name, statusCode, err))
 		return
 	}
 	state = ApiToFact(fact)
@@ -246,13 +241,8 @@ func (r *factResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	log.Printf("r.p: %+v\n", r.p)
 	log.Printf("r.p.dog: %+v\n", r.p.dog)
 	fact, statusCode, err := r.p.dog.GetFactEncode(factID, nil)
-	if statusCode != 200 {
-		resp.Diagnostics.AddError("Client Unsuccessful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read fact, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 200 {
+		resp.Diagnostics.Append(requestError("read", "dog_fact", factID, statusCode, err))
 		return
 	}
 	state = ApiToFact(fact)
@@ -283,17 +273,12 @@ func (r *factResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	fact, statusCode, err := r.p.dog.UpdateFactEncode(factID, newFact, nil)
 	log.Printf("fact: %+v\n", fact)
 	tflog.Trace(ctx, fmt.Sprintf("fact: %+v\n", fact))
-	state = ApiToFact(fact)
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create fact, got error: %s", err))
-	}
 	ok := []int{303, 200, 201}
-	if !slices.Contains(ok, statusCode) {
-		resp.Diagnostics.AddError("Client Unsuccessful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || !slices.Contains(ok, statusCode) {
+		resp.Diagnostics.Append(requestError("update", "dog_fact", factID, statusCode, err))
 		return
 	}
+	state = ApiToFact(fact)
 
 	plan.ID = state.ID
 
@@ -319,13 +304,8 @@ func (r *factResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 
 	factID := state.ID.ValueString()
 	fact, statusCode, err := r.p.dog.DeleteFact(factID, nil)
-	if statusCode != 204 {
-		resp.Diagnostics.AddError("Client Unsuccessful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read fact, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 204 {
+		resp.Diagnostics.Append(requestError("delete", "dog_fact", factID, statusCode, err))
 		return
 	}
 	tflog.Trace(ctx, fmt.Sprintf("fact deleted: %+v\n", fact))

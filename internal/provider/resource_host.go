@@ -267,13 +267,8 @@ func (r *hostResource) Create(ctx context.Context, req resource.CreateRequest, r
 	host, statusCode, err := r.p.dog.CreateHostEncode(newHost, nil)
 	log.Printf("host: %+v\n", host)
 	tflog.Trace(ctx, fmt.Sprintf("host: %+v\n", host))
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create host, got error: %s", err))
-	}
-	if statusCode != 201 {
-		resp.Diagnostics.AddError("Client Unsuccessful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 201 {
+		resp.Diagnostics.Append(requestError("create", "dog_host", newHost.Name, statusCode, err))
 		return
 	}
 	state = ApiToHost(host)
@@ -304,13 +299,8 @@ func (r *hostResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	log.Printf("r.p: %+v\n", r.p)
 	log.Printf("r.p.dog: %+v\n", r.p.dog)
 	host, statusCode, err := r.p.dog.GetHostEncode(hostID, nil)
-	if statusCode != 200 {
-		resp.Diagnostics.AddError("Client Unsuccessful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read host, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 200 {
+		resp.Diagnostics.Append(requestError("read", "dog_host", hostID, statusCode, err))
 		return
 	}
 	state = ApiToHost(host)
@@ -341,17 +331,12 @@ func (r *hostResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	host, statusCode, err := r.p.dog.UpdateHostEncode(hostID, newHost, nil)
 	log.Printf("host: %+v\n", host)
 	tflog.Trace(ctx, fmt.Sprintf("host: %+v\n", host))
-	state = ApiToHost(host)
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create host, got error: %s", err))
-	}
 	ok := []int{303, 200, 201}
-	if slices.Contains(ok, statusCode) != true {
-		resp.Diagnostics.AddError("Client Unsuccessful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || !slices.Contains(ok, statusCode) {
+		resp.Diagnostics.Append(requestError("update", "dog_host", hostID, statusCode, err))
 		return
 	}
+	state = ApiToHost(host)
 
 	plan.ID = state.ID
 
@@ -377,13 +362,8 @@ func (r *hostResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 
 	hostID := state.ID.ValueString()
 	host, statusCode, err := r.p.dog.DeleteHost(hostID, nil)
-	if statusCode != 204 {
-		resp.Diagnostics.AddError("Client Unsuccessful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read host, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 204 {
+		resp.Diagnostics.Append(requestError("delete", "dog_host", hostID, statusCode, err))
 		return
 	}
 	tflog.Trace(ctx, fmt.Sprintf("host deleted: %+v\n", host))

@@ -105,13 +105,8 @@ func (d *zoneDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 	req.Config.GetAttribute(ctx, path.Root("name"), &zoneName)
 
 	res, statusCode, err := d.p.dog.GetZones(nil)
-	if (statusCode < 200 || statusCode > 299) && statusCode != 404 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read zones, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode < 200 || statusCode >= 300 {
+		resp.Diagnostics.Append(requestError("list", "data.dog_zone", "", statusCode, err))
 		return
 	}
 
@@ -126,7 +121,7 @@ func (d *zoneDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 
 	filteredZones := filteredZonesName
 
-	if filteredZones == nil {
+	if len(filteredZones) == 0 {
 		resp.Diagnostics.AddError("Data Error", "dog_zone data source returned no results.")
 	}
 	if len(filteredZones) > 1 {

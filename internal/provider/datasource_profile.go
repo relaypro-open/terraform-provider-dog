@@ -97,13 +97,8 @@ func (d *profileDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	req.Config.GetAttribute(ctx, path.Root("name"), &profileName)
 
 	res, statusCode, err := d.p.dog.GetProfiles(nil)
-	if (statusCode < 200 || statusCode > 299) && statusCode != 404 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read profiles, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode < 200 || statusCode >= 300 {
+		resp.Diagnostics.Append(requestError("list", "data.dog_profile", "", statusCode, err))
 		return
 	}
 
@@ -119,7 +114,7 @@ func (d *profileDataSource) Read(ctx context.Context, req datasource.ReadRequest
 
 	filteredProfiles := filteredProfilesName
 
-	if filteredProfiles == nil {
+	if len(filteredProfiles) == 0 {
 		resp.Diagnostics.AddError("Data Error", "dog_profile data source returned no results.")
 	}
 	if len(filteredProfiles) > 1 {

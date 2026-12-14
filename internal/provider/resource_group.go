@@ -348,13 +348,8 @@ func (r *groupResource) Create(ctx context.Context, req resource.CreateRequest, 
 	tflog.Debug(ctx, PrettyFmt("group create group", group))
 	log.Printf("group: %+v\n", group)
 	tflog.Trace(ctx, fmt.Sprintf("group: %+v\n", group))
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create group, got error: %s", err))
-	}
-	if statusCode != 201 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 201 {
+		resp.Diagnostics.Append(requestError("create", "dog_group", newGroup.Name, statusCode, err))
 		return
 	}
 	state = ApiToGroup(group)
@@ -384,13 +379,8 @@ func (r *groupResource) Read(ctx context.Context, req resource.ReadRequest, resp
 	groupID := state.ID.ValueString()
 
 	group, statusCode, err := r.p.dog.GetGroupEncode(groupID, nil)
-	if statusCode != 200 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read group, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 200 {
+		resp.Diagnostics.Append(requestError("read", "dog_group", groupID, statusCode, err))
 		return
 	}
 	state = ApiToGroup(group)
@@ -421,17 +411,12 @@ func (r *groupResource) Update(ctx context.Context, req resource.UpdateRequest, 
 	group, statusCode, err := r.p.dog.UpdateGroupEncode(groupID, newGroup, nil)
 	log.Printf("group: %+v\n", group)
 	tflog.Trace(ctx, fmt.Sprintf("group: %+v\n", group))
-	state = ApiToGroup(group)
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create group, got error: %s", err))
-	}
 	ok := []int{303, 200, 201}
-	if slices.Contains(ok, statusCode) != true {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || !slices.Contains(ok, statusCode) {
+		resp.Diagnostics.Append(requestError("update", "dog_group", groupID, statusCode, err))
 		return
 	}
+	state = ApiToGroup(group)
 
 	plan.ID = state.ID
 
@@ -457,13 +442,8 @@ func (r *groupResource) Delete(ctx context.Context, req resource.DeleteRequest, 
 
 	groupID := state.ID.ValueString()
 	group, statusCode, err := r.p.dog.DeleteGroup(groupID, nil)
-	if statusCode != 204 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read group, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 204 {
+		resp.Diagnostics.Append(requestError("delete", "dog_group", groupID, statusCode, err))
 		return
 	}
 	tflog.Trace(ctx, fmt.Sprintf("group deleted: %+v\n", group))

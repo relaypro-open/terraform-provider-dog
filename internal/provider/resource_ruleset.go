@@ -469,13 +469,8 @@ func (r *rulesetResource) Create(ctx context.Context, req resource.CreateRequest
 	ruleset, statusCode, err := r.p.dog.CreateRuleset(newRuleset, nil)
 	log.Printf("ruleset: %+v\n", ruleset)
 	tflog.Debug(ctx, fmt.Sprintf("ruleset: %+v\n", ruleset))
-	if statusCode != 201 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create ruleset, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 201 {
+		resp.Diagnostics.Append(requestError("create", "dog_ruleset", newRuleset.Name, statusCode, err))
 		return
 	}
 	state = ApiToRuleset(ctx, ruleset)
@@ -506,13 +501,8 @@ func (r *rulesetResource) Read(ctx context.Context, req resource.ReadRequest, re
 	log.Printf("r.p: %+v\n", r.p)
 	log.Printf("r.p.dog: %+v\n", r.p.dog)
 	ruleset, statusCode, err := r.p.dog.GetRuleset(rulesetID, nil)
-	if statusCode != 200 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read ruleset, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 200 {
+		resp.Diagnostics.Append(requestError("read", "dog_ruleset", rulesetID, statusCode, err))
 		return
 	}
 	state = ApiToRuleset(ctx, ruleset)
@@ -543,17 +533,12 @@ func (r *rulesetResource) Update(ctx context.Context, req resource.UpdateRequest
 	ruleset, statusCode, err := r.p.dog.UpdateRuleset(rulesetID, newRuleset, nil)
 	log.Printf("ruleset: %+v\n", ruleset)
 	tflog.Debug(ctx, fmt.Sprintf("ruleset: %+v\n", ruleset))
-	state = ApiToRuleset(ctx, ruleset)
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create ruleset, got error: %s", err))
-	}
 	ok := []int{303, 200, 201}
-	if slices.Contains(ok, statusCode) != true {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || !slices.Contains(ok, statusCode) {
+		resp.Diagnostics.Append(requestError("update", "dog_ruleset", rulesetID, statusCode, err))
 		return
 	}
+	state = ApiToRuleset(ctx, ruleset)
 
 	plan.ID = state.ID
 
@@ -576,13 +561,8 @@ func (r *rulesetResource) Delete(ctx context.Context, req resource.DeleteRequest
 
 	rulesetID := state.ID.ValueString()
 	ruleset, statusCode, err := r.p.dog.DeleteRuleset(rulesetID, nil)
-	if statusCode != 204 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read ruleset, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 204 {
+		resp.Diagnostics.Append(requestError("delete", "dog_ruleset", rulesetID, statusCode, err))
 		return
 	}
 	tflog.Debug(ctx, fmt.Sprintf("ruleset deleted: %+v\n", ruleset))

@@ -125,13 +125,8 @@ func (d *serviceDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	tflog.Debug(ctx, spew.Sprint("ZZZ serviceServices: %#v", serviceServices))
 
 	res, statusCode, err := d.p.dog.GetServices(nil)
-	if (statusCode < 200 || statusCode > 299) && statusCode != 404 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read services, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode < 200 || statusCode >= 300 {
+		resp.Diagnostics.Append(requestError("list", "data.dog_service", "", statusCode, err))
 		return
 	}
 	var filteredServicesName []api.Service
@@ -160,7 +155,7 @@ func (d *serviceDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	filteredServices := filteredServicesProtocol
 
 	tflog.Debug(ctx, spew.Sprint("ZZZfilteredServices: %#v", filteredServices))
-	if filteredServices == nil {
+	if len(filteredServices) == 0 {
 		resp.Diagnostics.AddError("Data Error", "dog_service data source returned no results.")
 	}
 	if len(filteredServices) > 1 {
