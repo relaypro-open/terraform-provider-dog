@@ -183,13 +183,8 @@ func (r *zoneResource) Create(ctx context.Context, req resource.CreateRequest, r
 	zone, statusCode, err := r.p.dog.CreateZone(newZone, nil)
 	log.Printf("zone: %+v\n", zone)
 	tflog.Trace(ctx, fmt.Sprintf("zone: %+v\n", zone))
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create zone, got error: %s", err))
-	}
-	if statusCode != 201 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 201 {
+		resp.Diagnostics.Append(requestError("create", "dog_zone", newZone.Name, statusCode, err))
 		return
 	}
 	state = ApiToZone(zone)
@@ -220,13 +215,8 @@ func (r *zoneResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	log.Printf("r.p: %+v\n", r.p)
 	log.Printf("r.p.dog: %+v\n", r.p.dog)
 	zone, statusCode, err := r.p.dog.GetZone(zoneID, nil)
-	if statusCode != 200 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read zone, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 200 {
+		resp.Diagnostics.Append(requestError("read", "dog_zone", zoneID, statusCode, err))
 		return
 	}
 	state = ApiToZone(zone)
@@ -257,17 +247,12 @@ func (r *zoneResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	zone, statusCode, err := r.p.dog.UpdateZone(zoneID, newZone, nil)
 	log.Printf("zone: %+v\n", zone)
 	tflog.Trace(ctx, fmt.Sprintf("zone: %+v\n", zone))
-	state = ApiToZone(zone)
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create zone, got error: %s", err))
-	}
 	ok := []int{303, 200, 201}
-	if slices.Contains(ok, statusCode) != true {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || !slices.Contains(ok, statusCode) {
+		resp.Diagnostics.Append(requestError("update", "dog_zone", zoneID, statusCode, err))
 		return
 	}
+	state = ApiToZone(zone)
 
 	plan.ID = state.ID
 
@@ -293,13 +278,8 @@ func (r *zoneResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 
 	zoneID := state.ID.ValueString()
 	zone, statusCode, err := r.p.dog.DeleteZone(zoneID, nil)
-	if statusCode != 204 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read zone, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 204 {
+		resp.Diagnostics.Append(requestError("delete", "dog_zone", zoneID, statusCode, err))
 		return
 	}
 	tflog.Trace(ctx, fmt.Sprintf("zone deleted: %+v\n", zone))

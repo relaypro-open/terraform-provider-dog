@@ -106,13 +106,8 @@ func (d *factDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 	req.Config.GetAttribute(ctx, path.Root("name"), &factName)
 
 	res, statusCode, err := d.p.dog.GetFactsEncode(nil)
-	if (statusCode < 200 || statusCode > 299) && statusCode != 404 {
-		resp.Diagnostics.AddError("Client Unsuccessful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read facts, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode < 200 || statusCode >= 300 {
+		resp.Diagnostics.Append(requestError("list", "data.dog_fact", "", statusCode, err))
 		return
 	}
 
@@ -127,7 +122,7 @@ func (d *factDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 
 	filteredFacts := filteredFactsName
 
-	if filteredFacts == nil {
+	if len(filteredFacts) == 0 {
 		resp.Diagnostics.AddError("Data Error", "dog_fact data source returned no results.")
 	}
 	if len(filteredFacts) > 1 {

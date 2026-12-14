@@ -133,13 +133,8 @@ func (r *profileResource) Create(ctx context.Context, req resource.CreateRequest
 	profile, statusCode, err := r.p.dog.CreateProfile(newProfile, nil)
 	log.Printf("profile: %+v\n", profile)
 	tflog.Trace(ctx, fmt.Sprintf("profile: %+v\n", profile))
-	if statusCode != 201 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create profile, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 201 {
+		resp.Diagnostics.Append(requestError("create", "dog_profile", newProfile.Name, statusCode, err))
 		return
 	}
 	state = ApiToProfile(profile)
@@ -170,13 +165,8 @@ func (r *profileResource) Read(ctx context.Context, req resource.ReadRequest, re
 	log.Printf("r.p: %+v\n", r.p)
 	log.Printf("r.p.dog: %+v\n", r.p.dog)
 	profile, statusCode, err := r.p.dog.GetProfile(profileID, nil)
-	if statusCode != 200 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read profile, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 200 {
+		resp.Diagnostics.Append(requestError("read", "dog_profile", profileID, statusCode, err))
 		return
 	}
 	state = ApiToProfile(profile)
@@ -207,17 +197,12 @@ func (r *profileResource) Update(ctx context.Context, req resource.UpdateRequest
 	profile, statusCode, err := r.p.dog.UpdateProfile(profileID, newProfile, nil)
 	log.Printf("profile: %+v\n", profile)
 	tflog.Trace(ctx, fmt.Sprintf("profile: %+v\n", profile))
-	state = ApiToProfile(profile)
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create profile, got error: %s", err))
-	}
 	ok := []int{303, 200, 201}
-	if slices.Contains(ok, statusCode) != true {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || !slices.Contains(ok, statusCode) {
+		resp.Diagnostics.Append(requestError("update", "dog_profile", profileID, statusCode, err))
 		return
 	}
+	state = ApiToProfile(profile)
 
 	plan.ID = state.ID
 
@@ -240,13 +225,8 @@ func (r *profileResource) Delete(ctx context.Context, req resource.DeleteRequest
 
 	profileID := state.ID.ValueString()
 	profile, statusCode, err := r.p.dog.DeleteProfile(profileID, nil)
-	if statusCode != 204 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read profile, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 204 {
+		resp.Diagnostics.Append(requestError("delete", "dog_profile", profileID, statusCode, err))
 		return
 	}
 	tflog.Trace(ctx, fmt.Sprintf("profile deleted: %+v\n", profile))

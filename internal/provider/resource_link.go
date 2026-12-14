@@ -267,13 +267,8 @@ func (r *linkResource) Create(ctx context.Context, req resource.CreateRequest, r
 	link, statusCode, err := r.p.dog.CreateLink(newLink, nil)
 	log.Printf("link: %+v\n", link)
 	tflog.Trace(ctx, fmt.Sprintf("link: %+v\n", link))
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create link, got error: %s", err))
-	}
-	if statusCode != 201 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 201 {
+		resp.Diagnostics.Append(requestError("create", "dog_link", newLink.Name, statusCode, err))
 		return
 	}
 	state = ApiToLink(link)
@@ -304,13 +299,8 @@ func (r *linkResource) Read(ctx context.Context, req resource.ReadRequest, resp 
 	log.Printf("r.p: %+v\n", r.p)
 	log.Printf("r.p.dog: %+v\n", r.p.dog)
 	link, statusCode, err := r.p.dog.GetLink(linkID, nil)
-	if statusCode != 200 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read link, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 200 {
+		resp.Diagnostics.Append(requestError("read", "dog_link", linkID, statusCode, err))
 		return
 	}
 	state = ApiToLink(link)
@@ -341,17 +331,12 @@ func (r *linkResource) Update(ctx context.Context, req resource.UpdateRequest, r
 	link, statusCode, err := r.p.dog.UpdateLink(linkID, newLink, nil)
 	log.Printf("link: %+v\n", link)
 	tflog.Trace(ctx, fmt.Sprintf("link: %+v\n", link))
-	state = ApiToLink(link)
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create link, got error: %s", err))
-	}
 	ok := []int{303, 200, 201}
-	if slices.Contains(ok, statusCode) != true {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || !slices.Contains(ok, statusCode) {
+		resp.Diagnostics.Append(requestError("update", "dog_link", linkID, statusCode, err))
 		return
 	}
+	state = ApiToLink(link)
 
 	plan.ID = state.ID
 
@@ -377,13 +362,8 @@ func (r *linkResource) Delete(ctx context.Context, req resource.DeleteRequest, r
 
 	linkID := state.ID.ValueString()
 	link, statusCode, err := r.p.dog.DeleteLink(linkID, nil)
-	if statusCode != 204 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read link, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 204 {
+		resp.Diagnostics.Append(requestError("delete", "dog_link", linkID, statusCode, err))
 		return
 	}
 	tflog.Trace(ctx, fmt.Sprintf("link deleted: %+v\n", link))

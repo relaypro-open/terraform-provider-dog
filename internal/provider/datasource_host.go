@@ -118,13 +118,8 @@ func (d *hostDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 	req.Config.GetAttribute(ctx, path.Root("name"), &hostName)
 
 	res, statusCode, err := d.p.dog.GetHostsEncode(nil)
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read hosts, got error: %s", err))
-	}
-	if (statusCode < 200 || statusCode > 299) && statusCode != 404 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode < 200 || statusCode >= 300 {
+		resp.Diagnostics.Append(requestError("list", "data.dog_host", "", statusCode, err))
 		return
 	}
 
@@ -157,7 +152,7 @@ func (d *hostDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 
 	filteredHosts := filteredHostsGroup
 
-	if filteredHosts == nil {
+	if len(filteredHosts) == 0 {
 		resp.Diagnostics.AddError("Data Error", "dog_host data source returned no results.")
 	}
 	if len(filteredHosts) > 1 {

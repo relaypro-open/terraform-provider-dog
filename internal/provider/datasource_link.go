@@ -172,13 +172,8 @@ func (d *linkDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 	req.Config.GetAttribute(ctx, path.Root("name"), &linkName)
 
 	res, statusCode, err := d.p.dog.GetLinks(nil)
-	if (statusCode < 200 || statusCode > 299) && statusCode != 404 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read links, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode < 200 || statusCode >= 300 {
+		resp.Diagnostics.Append(requestError("list", "data.dog_link", "", statusCode, err))
 		return
 	}
 
@@ -194,7 +189,7 @@ func (d *linkDataSource) Read(ctx context.Context, req datasource.ReadRequest, r
 	filteredLinks := filteredLinksName
 
 	tflog.Debug(ctx, spew.Sprint("ZZZfilteredLinks: %#v", filteredLinks))
-	if filteredLinks == nil {
+	if len(filteredLinks) == 0 {
 		resp.Diagnostics.AddError("Data Error", "dog_link data source returned no results.")
 	}
 	if len(filteredLinks) > 1 {

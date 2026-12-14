@@ -140,13 +140,8 @@ func (d *groupDataSource) Read(ctx context.Context, req datasource.ReadRequest, 
 	//tflog.Debug(ctx, fmt.Sprintf("ZZZgroupProfileId: '%s'", groupProfileId))
 
 	res, statusCode, err := d.p.dog.GetGroupsEncode(nil)
-	if (statusCode < 200 || statusCode > 299) && statusCode != 404 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read groups, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode < 200 || statusCode >= 300 {
+		resp.Diagnostics.Append(requestError("list", "data.dog_group", "", statusCode, err))
 		return
 	}
 	//Filter groups
@@ -174,7 +169,7 @@ func (d *groupDataSource) Read(ctx context.Context, req datasource.ReadRequest, 
 	filteredGroups := filteredGroupsProfileId
 
 	tflog.Debug(ctx, spew.Sprint("ZZZfilteredGroups: %#v", filteredGroups))
-	if filteredGroups == nil {
+	if len(filteredGroups) == 0 {
 		resp.Diagnostics.AddError("Data Error", "dog_group data source returned no results.")
 	}
 	if len(filteredGroups) > 1 {

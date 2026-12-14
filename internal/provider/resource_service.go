@@ -194,13 +194,8 @@ func (r *serviceResource) Create(ctx context.Context, req resource.CreateRequest
 	service, statusCode, err := r.p.dog.CreateService(newService, nil)
 	log.Printf("service: %+v\n", service)
 	tflog.Trace(ctx, fmt.Sprintf("service: %+v\n", service))
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create service, got error: %s", err))
-	}
-	if statusCode != 201 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 201 {
+		resp.Diagnostics.Append(requestError("create", "dog_service", newService.Name, statusCode, err))
 		return
 	}
 	state = ApiToService(service)
@@ -231,13 +226,8 @@ func (r *serviceResource) Read(ctx context.Context, req resource.ReadRequest, re
 	log.Printf("r.p: %+v\n", r.p)
 	log.Printf("r.p.dog: %+v\n", r.p.dog)
 	service, statusCode, err := r.p.dog.GetService(serviceID, nil)
-	if statusCode != 200 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read service, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 200 {
+		resp.Diagnostics.Append(requestError("read", "dog_service", serviceID, statusCode, err))
 		return
 	}
 	state = ApiToService(service)
@@ -268,17 +258,12 @@ func (r *serviceResource) Update(ctx context.Context, req resource.UpdateRequest
 	service, statusCode, err := r.p.dog.UpdateService(serviceID, newService, nil)
 	log.Printf("service: %+v\n", service)
 	tflog.Trace(ctx, fmt.Sprintf("service: %+v\n", service))
-	state = ApiToService(service)
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to create service, got error: %s", err))
-	}
 	ok := []int{303, 200, 201}
-	if slices.Contains(ok, statusCode) != true {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || !slices.Contains(ok, statusCode) {
+		resp.Diagnostics.Append(requestError("update", "dog_service", serviceID, statusCode, err))
 		return
 	}
+	state = ApiToService(service)
 
 	plan.ID = state.ID
 
@@ -304,13 +289,8 @@ func (r *serviceResource) Delete(ctx context.Context, req resource.DeleteRequest
 
 	serviceID := state.ID.ValueString()
 	service, statusCode, err := r.p.dog.DeleteService(serviceID, nil)
-	if statusCode != 204 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read service, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode != 204 {
+		resp.Diagnostics.Append(requestError("delete", "dog_service", serviceID, statusCode, err))
 		return
 	}
 	tflog.Trace(ctx, fmt.Sprintf("service deleted: %+v\n", service))

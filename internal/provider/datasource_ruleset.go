@@ -164,13 +164,8 @@ func (d *rulesetDataSource) Read(ctx context.Context, req datasource.ReadRequest
 	req.Config.GetAttribute(ctx, path.Root("name"), &rulesetName)
 
 	res, statusCode, err := d.p.dog.GetRulesets(nil)
-	if (statusCode < 200 || statusCode > 299) && statusCode != 404 {
-		resp.Diagnostics.AddError("Client Unsuccesful", fmt.Sprintf("Status Code: %d", statusCode))
-	}
-	if err != nil {
-		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to read rulesets, got error: %s", err))
-	}
-	if resp.Diagnostics.HasError() {
+	if err != nil || statusCode < 200 || statusCode >= 300 {
+		resp.Diagnostics.Append(requestError("list", "data.dog_ruleset", "", statusCode, err))
 		return
 	}
 
@@ -186,7 +181,7 @@ func (d *rulesetDataSource) Read(ctx context.Context, req datasource.ReadRequest
 
 	filteredRulesets := filteredRulesetsName
 
-	if filteredRulesets == nil {
+	if len(filteredRulesets) == 0 {
 		resp.Diagnostics.AddError("Data Error", "dog_ruleset data source returned no results.")
 	}
 	if len(filteredRulesets) > 1 {
